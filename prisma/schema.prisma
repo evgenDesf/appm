@@ -1,0 +1,106 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String   @id @default(cuid())
+  telegramId  String   @unique
+  username    String?
+  name        String?
+  orders      Order[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String
+  slug      String    @unique
+  products  Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Product {
+  id          String    @id @default(cuid())
+  title       String
+  description String?
+  imageUrl    String?
+  price       Int       // price in minor units (e.g., kopecks)
+  stock       Int       @default(0)
+  isActive    Boolean   @default(true)
+  category    Category? @relation(fields: [categoryId], references: [id])
+  categoryId  String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Order {
+  id               String      @id @default(cuid())
+  user             User        @relation(fields: [userId], references: [id])
+  userId           String
+  status           OrderStatus @default(PENDING)
+  items            OrderItem[]
+  totalAmount      Int
+  paymentProvider  PaymentProvider?
+  isLegalEntity    Boolean     @default(false)
+
+  // Legal entity fields
+  companyName String?
+  inn         String?
+  kpp         String?
+  legalAddr   String?
+
+  // Individual fields
+  recipientName String?
+  phone         String?
+
+  externalPaymentId String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  order     Order   @relation(fields: [orderId], references: [id])
+  orderId   String
+  product   Product @relation(fields: [productId], references: [id])
+  productId String
+  quantity  Int
+  price     Int   // snapshot price per unit (minor units)
+}
+
+model Channel {
+  id        String   @id @default(cuid())
+  chatId    String   @unique
+  title     String?
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model StorefrontConfig {
+  id        String   @id @default(cuid())
+  // JSON to keep it flexible: banners, featured categories, theme etc.
+  data      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum OrderStatus {
+  PENDING
+  AWAITING_PAYMENT
+  PAID
+  CANCELLED
+  FULFILLED
+}
+
+enum PaymentProvider {
+  YOOKASSA
+  SBER
+  TINKOFF
+}
